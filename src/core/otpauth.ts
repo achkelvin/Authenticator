@@ -42,11 +42,19 @@ export function parseOtpAuthUri(input: string): AccountDraft {
     params.set(key, eq === -1 ? '' : decode(pair.slice(eq + 1)));
   }
 
-  // The path is "Issuer:account" or just "account".
-  const path = decode(match[2]);
-  const colon = path.indexOf(':');
-  const pathIssuer = colon === -1 ? '' : path.slice(0, colon).trim();
-  const label = (colon === -1 ? path : path.slice(colon + 1)).trim();
+  // The path is "Issuer:account" or just "account". The separator may be a literal or an
+  // encoded colon; split before decoding so an encoded colon inside a name stays in that name.
+  const rawPath = match[2];
+  const literal = rawPath.indexOf(':');
+  const encoded = rawPath.search(/%3A/i);
+  const [rawIssuer, rawLabel] =
+    literal !== -1
+      ? [rawPath.slice(0, literal), rawPath.slice(literal + 1)]
+      : encoded !== -1
+        ? [rawPath.slice(0, encoded), rawPath.slice(encoded + 3)]
+        : ['', rawPath];
+  const pathIssuer = decode(rawIssuer).trim();
+  const label = decode(rawLabel).trim();
 
   const secret = normalizeSecret(params.get('secret') ?? '');
   if (!isValidSecret(secret)) throw new Error('The link has a missing or invalid secret');
@@ -74,6 +82,28 @@ export function parseOtpAuthUri(input: string): AccountDraft {
     digits,
     period,
   };
+}
+
+/**
+ * Builds the `otpauth://totp/...` link for an account - the inverse of `parseOtpAuthUri`.
+ * Used to move an account to another authenticator. Defaults are written out in full
+ * because some apps ignore missing parameters instead of assuming the standard values.
+ */
+export function buildOtpAuthUri(account: AccountDraft): string {
+  const issuer = account.issuer.trim();
+  const label = account.label.trim();
+  // A colon in the path separates issuer from account, so it must stay encoded inside either.
+  const path = issuer
+    ? `${encodeURIComponent(issuer)}:${encodeURIComponent(label)}`
+    : encodeURIComponent(label);
+  const query = [
+    `secret=${normalizeSecret(account.secret)}`,
+    issuer ? `issuer=${encodeURIComponent(issuer)}` : '',
+    `algorithm=${account.algorithm}`,
+    `digits=${account.digits}`,
+    `period=${account.period}`,
+  ].filter(Boolean);
+  return `otpauth://totp/${path}?${query.join('&')}`;
 }
 
 /** Validates a manually entered account; returns the cleaned-up draft. */

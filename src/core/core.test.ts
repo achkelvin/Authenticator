@@ -9,7 +9,7 @@ import {
   strengthFromBits,
 } from './generator';
 import { pbkdf2Sha256 } from './kdf';
-import { parseOtpAuthUri, validateDraft } from './otpauth';
+import { buildOtpAuthUri, parseOtpAuthUri, validateDraft } from './otpauth';
 import { decodeSecret, formatCode, hotp, secondsRemaining, totp } from './totp';
 import {
   addDeviceFactor,
@@ -116,6 +116,34 @@ describe('otpauth URIs', () => {
     expect(() => parseOtpAuthUri('otpauth://totp/x')).toThrow(/secret/);
     expect(() => parseOtpAuthUri('otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&digits=12')).toThrow();
     expect(() => parseOtpAuthUri('otpauth-migration://offline?data=abc')).toThrow(/export/);
+  });
+
+  it('builds links that parse back to the same account', () => {
+    const full = {
+      issuer: 'ACME Co',
+      label: 'john.doe@email.com',
+      secret: 'HXDMVJECJJWSRB3HWIZR4IFUGFTMXBOZ',
+      algorithm: 'SHA256',
+      digits: 8,
+      period: 60,
+    } as const;
+    const uri = buildOtpAuthUri(full);
+    expect(uri).toBe(
+      'otpauth://totp/ACME%20Co:john.doe%40email.com?secret=HXDMVJECJJWSRB3HWIZR4IFUGFTMXBOZ&issuer=ACME%20Co&algorithm=SHA256&digits=8&period=60',
+    );
+    expect(parseOtpAuthUri(uri)).toEqual(full);
+
+    // Colons and ampersands inside names survive, and an empty issuer is left out.
+    const tricky = { ...full, issuer: 'A:B & Co', label: 'me:you?x=1' };
+    expect(parseOtpAuthUri(buildOtpAuthUri(tricky))).toEqual(tricky);
+    const noIssuer = { ...full, issuer: '', label: 'octocat' };
+    expect(buildOtpAuthUri(noIssuer)).not.toContain('issuer=');
+    expect(parseOtpAuthUri(buildOtpAuthUri(noIssuer))).toEqual(noIssuer);
+    // Some services encode the separator colon too.
+    expect(parseOtpAuthUri('otpauth://totp/GitHub%3Aoctocat?secret=JBSWY3DPEHPK3PXP')).toMatchObject({
+      issuer: 'GitHub',
+      label: 'octocat',
+    });
   });
 
   it('validates manual entries', () => {
