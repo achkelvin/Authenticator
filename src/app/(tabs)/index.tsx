@@ -4,7 +4,12 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { CLIPBOARD_CLEAR_SECONDS, filterAccounts, type Account } from '@/core/model';
+import {
+  CLIPBOARD_CLEAR_SECONDS,
+  filterAccounts,
+  orderAccounts,
+  type Account,
+} from '@/core/model';
 import { formatCode, secondsRemaining, totp } from '@/core/totp';
 import { copySecret } from '@/platform/clipboard';
 import { describeError, useVault } from '@/state/vault-context';
@@ -34,7 +39,7 @@ export default function Codes() {
 
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
-  const accounts = filterAccounts(data.accounts, query);
+  const accounts = orderAccounts(filterAccounts(data.accounts, query));
 
   const copy = async (account: Account, code: string) => {
     const ok = await copySecret(
@@ -182,7 +187,9 @@ function AccountCard({
     <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${name}${account.issuer && account.label ? `, ${account.label}` : ''}`}
+        accessibilityLabel={`${name}${account.issuer && account.label ? `, ${account.label}` : ''}${
+          account.pinned ? ', pinned' : ''
+        }`}
         accessibilityHint="Copies the current code"
         disabled={!code}
         onPress={() => code && onCopy(account, code)}
@@ -194,9 +201,12 @@ function AccountCard({
             <Text style={styles.avatarText}>{name[0].toUpperCase()}</Text>
           </View>
           <View style={styles.names}>
-            <Text style={[styles.issuer, { color: t.text }]} numberOfLines={1}>
-              {name}
-            </Text>
+            <View style={styles.issuerRow}>
+              {account.pinned ? <Ionicons name="star" size={14} color={t.accent} /> : null}
+              <Text style={[styles.issuer, { color: t.text }]} numberOfLines={1}>
+                {name}
+              </Text>
+            </View>
             {account.issuer && account.label ? (
               <Text style={[styles.label, { color: t.textDim }]} numberOfLines={1}>
                 {account.label}
@@ -286,7 +296,8 @@ const styles = StyleSheet.create({
   },
   avatarText: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
   names: { flex: 1, gap: 2 },
-  issuer: { fontSize: 16, fontWeight: '700' },
+  issuerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  issuer: { flexShrink: 1, fontSize: 16, fontWeight: '700' },
   label: { fontSize: 13 },
   cardBottom: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   code: {
