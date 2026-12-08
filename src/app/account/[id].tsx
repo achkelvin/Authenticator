@@ -1,6 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { CLIPBOARD_CLEAR_SECONDS } from '@/core/model';
+import { buildOtpAuthUri } from '@/core/otpauth';
+import { copySecret } from '@/platform/clipboard';
 import { useVault } from '@/state/vault-context';
 import { Body, Button, Card, ConfirmDialog, Field, Header, Notice, Row, Screen } from '@/ui/kit';
 
@@ -12,6 +15,8 @@ export default function EditAccount() {
   const [label, setLabel] = useState(account?.label ?? '');
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmExport, setConfirmExport] = useState(false);
+  const [exported, setExported] = useState(false);
 
   if (!account) {
     return (
@@ -38,6 +43,16 @@ export default function EditAccount() {
     router.back();
   };
 
+  const exportLink = async () => {
+    setConfirmExport(false);
+    const ok = await copySecret(
+      buildOtpAuthUri(account),
+      data.settings.clearClipboard ? CLIPBOARD_CLEAR_SECONDS : undefined,
+    );
+    if (ok) setExported(true);
+    else setError('Could not copy to the clipboard');
+  };
+
   const remove = () => {
     update((d) => ({ ...d, accounts: d.accounts.filter((a) => a.id !== account.id) }));
     router.back();
@@ -58,10 +73,34 @@ export default function EditAccount() {
       </Card>
 
       <Button
+        title="Copy setup link"
+        icon="share-outline"
+        variant="secondary"
+        onPress={() => setConfirmExport(true)}
+      />
+      {exported ? (
+        <Notice>
+          Setup link copied. Paste it into the other authenticator app
+          {data.settings.clearClipboard
+            ? ` - the clipboard is cleared in ${CLIPBOARD_CLEAR_SECONDS} seconds.`
+            : '.'}
+        </Notice>
+      ) : null}
+
+      <Button
         title="Delete account"
         icon="trash-outline"
         variant="danger"
         onPress={() => setConfirmDelete(true)}
+      />
+
+      <ConfirmDialog
+        visible={confirmExport}
+        title="Copy the setup link?"
+        message="The link contains the secret key. Anyone who gets it can generate your codes, so only paste it into another authenticator app you trust."
+        confirmLabel="Copy link"
+        onCancel={() => setConfirmExport(false)}
+        onConfirm={() => void exportLink()}
       />
 
       <ConfirmDialog
