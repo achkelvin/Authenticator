@@ -1,6 +1,7 @@
 import { base32nopad } from '@scure/base';
 import { describe, expect, it } from 'vitest';
 
+import { createBackup, readBackup, type BackupAccount } from './backup';
 import { randomInt, utf8, type RandomBytes } from './bytes';
 import {
   DEFAULT_GENERATOR_OPTIONS,
@@ -378,5 +379,66 @@ describe('vault', () => {
 
     const again = createRecoveryCode(reset, key, rb);
     expect(unlockWithRecovery(again.file, again.recoveryCode)).toEqual(vaultKey);
+  });
+});
+
+describe('backup', () => {
+  const github: BackupAccount = {
+    issuer: 'GitHub',
+    label: 'me@example.com',
+    secret: 'JBSWY3DPEHPK3PXP',
+    algorithm: 'SHA1',
+    digits: 6,
+    period: 30,
+    pinned: true,
+  };
+  const backup = (accounts: BackupAccount[] = [github], password = 'backup password') =>
+    createBackup(accounts, password, env, 1_700_000_000_000);
+
+  it('round-trips accounts and keeps secrets out of the file', async () => {
+    const json = await backup();
+    expect(json).not.toContain('JBSWY3DPEHPK3PXP');
+    expect(json).not.toContain('GitHub');
+    await expect(readBackup(json, 'backup password', env.pbkdf2)).resolves.toEqual({
+      exportedAt: 1_700_000_000_000,
+      accounts: [github],
+      invalid: 0,
+    });
+  });
+
+  it('drops vault-only fields such as id and createdAt', async () => {
+    const stored = { ...github, id: 'x', createdAt: 5 } as BackupAccount;
+    const { accounts } = await readBackup(await backup([stored]), 'backup password', env.pbkdf2);
+    expect(accounts[0]).not.toHaveProperty('id');
+    expect(accounts[0]).not.toHaveProperty('createdAt');
+  });
+
+  it('rejects a short password, a wrong password and files that are not backups', async () => {
+    await expect(backup([github], 'short')).rejects.toThrow(/at least 8/);
+    const json = await backup();
+    await expect(readBackup(json, 'wrong password', env.pbkdf2)).rejects.toThrow(/Wrong password/);
+    await expect(readBackup('nope', 'x', env.pbkdf2)).rejects.toThrow(/not a backup/);
+    await expect(readBackup('{"v":1}', 'x', env.pbkdf2)).rejects.toThrow(/not a backup/);
+    const newer = JSON.stringify({ ...JSON.parse(json), v: 2 });
+    await expect(readBackup(newer, 'backup password', env.pbkdf2)).rejects.toThrow(/newer/);
+  });
+
+  it('detects tampering', async () => {
+    const file = JSON.parse(await backup());
+    const flipped = file.c.startsWith('A') ? 'B' : 'A';
+    const tampered = JSON.stringify({ ...file, c: flipped + file.c.slice(1) });
+    await expect(readBackup(tampered, 'backup password', env.pbkdf2)).rejects.toThrow();
+  });
+
+  it('skips entries that are not valid accounts and counts them', async () => {
+    const broken = [
+      github,
+      { ...github, secret: '189' },
+      { ...github, digits: 9 },
+      { ...github, algorithm: 'MD5' },
+    ] as BackupAccount[];
+    const result = await readBackup(await backup(broken), 'backup password', env.pbkdf2);
+    expect(result.accounts).toEqual([github]);
+    expect(result.invalid).toBe(3);
   });
 });
