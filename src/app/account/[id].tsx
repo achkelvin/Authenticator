@@ -1,7 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { togglePinned } from '@/core/model';
+import { CLIPBOARD_CLEAR_SECONDS, togglePinned } from '@/core/model';
+import { buildOtpAuthUri } from '@/core/otpauth';
+import { copySecret } from '@/platform/clipboard';
 import { useVault } from '@/state/vault-context';
 import { Body, Button, Card, ConfirmDialog, Field, Header, Notice, Row, Screen } from '@/ui/kit';
 
@@ -13,6 +15,8 @@ export default function EditAccount() {
   const [label, setLabel] = useState(account?.label ?? '');
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmExport, setConfirmExport] = useState(false);
+  const [exported, setExported] = useState(false);
 
   if (!account) {
     return (
@@ -25,18 +29,41 @@ export default function EditAccount() {
 
   const name = account.issuer || account.label || 'this account';
 
-  const save = () => {
-    if (!issuer.trim() && !label.trim()) {
+  /** The names as currently typed, or null (with an error shown) if both are empty. */
+  const editedNames = () => {
+    const names = { issuer: issuer.trim(), label: label.trim() };
+    if (!names.issuer && !names.label) {
       setError('Enter a service name or an account name');
-      return;
+      return null;
     }
+    return names;
+  };
+
+  const save = () => {
+    const names = editedNames();
+    if (!names) return;
     update((d) => ({
       ...d,
-      accounts: d.accounts.map((a) =>
-        a.id === account.id ? { ...a, issuer: issuer.trim(), label: label.trim() } : a,
-      ),
+      accounts: d.accounts.map((a) => (a.id === account.id ? { ...a, ...names } : a)),
     }));
     router.back();
+  };
+
+  // Uses the names in the form, so the link matches what the user sees even before saving.
+  const exportLink = async () => {
+    setConfirmExport(false);
+    const names = editedNames();
+    if (!names) {
+      setExported(false);
+      return;
+    }
+    const ok = await copySecret(
+      buildOtpAuthUri({ ...account, ...names }),
+      data.settings.clearClipboard ? CLIPBOARD_CLEAR_SECONDS : undefined,
+    );
+    // Only the latest attempt's outcome is shown, never a stale one next to it.
+    setExported(ok);
+    setError(ok ? '' : 'Could not copy to the clipboard');
   };
 
   const remove = () => {
@@ -71,10 +98,34 @@ export default function EditAccount() {
       </Card>
 
       <Button
+        title="Copy setup link"
+        icon="share-outline"
+        variant="secondary"
+        onPress={() => setConfirmExport(true)}
+      />
+      {exported ? (
+        <Notice>
+          Setup link copied. Paste it into the other authenticator app
+          {data.settings.clearClipboard
+            ? ` - the clipboard is cleared in ${CLIPBOARD_CLEAR_SECONDS} seconds.`
+            : '.'}
+        </Notice>
+      ) : null}
+
+      <Button
         title="Delete account"
         icon="trash-outline"
         variant="danger"
         onPress={() => setConfirmDelete(true)}
+      />
+
+      <ConfirmDialog
+        visible={confirmExport}
+        title="Copy the setup link?"
+        message="The link contains the secret key. Anyone who gets it can generate your codes, so only paste it into another authenticator app you trust."
+        confirmLabel="Copy link"
+        onCancel={() => setConfirmExport(false)}
+        onConfirm={() => void exportLink()}
       />
 
       <ConfirmDialog
