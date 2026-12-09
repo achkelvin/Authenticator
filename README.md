@@ -57,7 +57,7 @@ npm start          # then press i, a or w for iOS, Android or web
 Biometric unlock on iOS and Android needs a development build rather than Expo Go:
 `npx expo run:ios` or `npx expo run:android`.
 
-Web passkeys require a browser with WebAuthn on HTTPS or localhost.
+Web passkeys require a browser with WebAuthn PRF support on HTTPS or localhost.
 
 ## Checks
 
