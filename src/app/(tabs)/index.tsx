@@ -10,7 +10,7 @@ import {
   orderAccounts,
   type Account,
 } from '@/core/model';
-import { formatCode, secondsRemaining, totp } from '@/core/totp';
+import { formatCode, nextTotp, secondsRemaining, totp } from '@/core/totp';
 import { copySecret } from '@/platform/clipboard';
 import { describeError, useVault } from '@/state/vault-context';
 import { Body, Button, Card, Field, Header, IconButton, Notice, Screen } from '@/ui/kit';
@@ -175,6 +175,15 @@ function AccountCard({
 
   const left = secondsRemaining(account.period, now);
   const expiring = left <= 5;
+  // While the code is about to expire, show the one that replaces it so it can be typed in time.
+  const next = useMemo(() => {
+    if (!expiring || !code) return null;
+    try {
+      return nextTotp(account, step * account.period * 1000);
+    } catch {
+      return null;
+    }
+  }, [account, step, expiring, code]);
   const name = account.issuer || account.label || 'Account';
   const tint = expiring ? t.warn : t.accent;
 
@@ -245,6 +254,14 @@ function AccountCard({
             </View>
           )}
         </View>
+        {next ? (
+          <Text
+            accessibilityLabel={`Next code ${next.split('').join(' ')}`}
+            style={[styles.next, { color: t.textDim }]}
+          >
+            Next <Text style={styles.nextCode}>{formatCode(next)}</Text>
+          </Text>
+        ) : null}
       </Pressable>
 
       <View style={styles.more}>
@@ -308,6 +325,8 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
     fontVariant: ['tabular-nums'],
   },
+  next: { marginTop: -space.sm, fontSize: 13 },
+  nextCode: { fontFamily: mono, fontWeight: '700', letterSpacing: 1 },
   copied: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   copiedText: { fontSize: 14, fontWeight: '700' },
   timer: {
