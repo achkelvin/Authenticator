@@ -6,6 +6,8 @@ export interface Account extends TotpParams {
   issuer: string;
   label: string;
   createdAt: number;
+  /** Shown above the other accounts on the codes screen. */
+  pinned?: boolean;
 }
 
 export interface Settings {
@@ -70,4 +72,17 @@ export function filterAccounts(accounts: Account[], query: string): Account[] {
   return accounts.filter(
     (a) => a.issuer.toLowerCase().includes(q) || a.label.toLowerCase().includes(q),
   );
+}
+
+/** Pinned accounts first; otherwise keeps the order the accounts were added in. */
+export function orderAccounts(accounts: Account[]): Account[] {
+  return [...accounts.filter((a) => a.pinned), ...accounts.filter((a) => !a.pinned)];
+}
+
+/** Flips the pinned flag of one account. */
+export function togglePinned(data: VaultData, id: string): VaultData {
+  return {
+    ...data,
+    accounts: data.accounts.map((a) => (a.id === id ? { ...a, pinned: !a.pinned } : a)),
+  };
 }

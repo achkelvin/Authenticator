@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { togglePinned } from '@/core/model';
 import { useVault } from '@/state/vault-context';
 import { Body, Button, Card, ConfirmDialog, Field, Header, Notice, Row, Screen } from '@/ui/kit';
 
@@ -50,6 +51,18 @@ export default function EditAccount() {
       <Field label="Account" value={label} onChangeText={setLabel} onSubmitEditing={save} />
       {error ? <Notice tone="error">{error}</Notice> : null}
       <Button title="Save" onPress={save} />
+
+      <Card>
+        <Row
+          icon="star-outline"
+          title="Pin to top"
+          detail="Show this account above the others on the codes screen"
+          toggle={{
+            value: !!account.pinned,
+            onChange: () => update((d) => togglePinned(d, account.id)),
+          }}
+        />
+      </Card>
 
       <Card>
         <Row title="Algorithm" value={account.algorithm} />
