@@ -11,7 +11,7 @@ import {
 import { pbkdf2Sha256 } from './kdf';
 import { emptyVaultData, orderAccounts, togglePinned, type Account } from './model';
 import { buildOtpAuthUri, parseOtpAuthUri, validateDraft } from './otpauth';
-import { decodeSecret, formatCode, hotp, secondsRemaining, totp } from './totp';
+import { decodeSecret, formatCode, hotp, nextTotp, secondsRemaining, totp } from './totp';
 import {
   addDeviceFactor,
   createRecoveryCode,
@@ -81,6 +81,16 @@ describe('HOTP / TOTP', () => {
     expect(secondsRemaining(30, 30_000)).toBe(30);
     expect(formatCode('123456')).toBe('123 456');
     expect(formatCode('12345678')).toBe('1234 5678');
+  });
+
+  it('gives the code of the following time step', () => {
+    const secret = base32nopad.encode(sha1Key);
+    const params = { secret, algorithm: 'SHA1', digits: 8, period: 30 } as const;
+    // RFC 6238 vectors: 1111111109 and 1111111111 sit on either side of a step boundary.
+    expect(nextTotp(params, 1111111109 * 1000)).toBe('14050471');
+    expect(nextTotp(params, 1111111109 * 1000)).toBe(totp(params, 1111111111 * 1000));
+    // Any moment within one step gives the same next code.
+    expect(nextTotp(params, 1111111080 * 1000)).toBe(nextTotp(params, 1111111109 * 1000));
   });
 });
 

@@ -72,6 +72,11 @@ export function totp(params: TotpParams, nowMs: number): string {
   return hotp(decodeSecret(params.secret), counter, params.digits, params.algorithm);
 }
 
+/** The code that takes over when the current time step ends. */
+export function nextTotp(params: TotpParams, nowMs: number): string {
+  return totp(params, nowMs + params.period * 1000);
+}
+
 /** Seconds left before the current code rolls over (1..period). */
 export function secondsRemaining(period: number, nowMs: number): number {
   return period - (Math.floor(nowMs / 1000) % period);
