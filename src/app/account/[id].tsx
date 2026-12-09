@@ -49,8 +49,9 @@ export default function EditAccount() {
       buildOtpAuthUri(account),
       data.settings.clearClipboard ? CLIPBOARD_CLEAR_SECONDS : undefined,
     );
-    if (ok) setExported(true);
-    else setError('Could not copy to the clipboard');
+    // Only the latest attempt's outcome is shown, never a stale one next to it.
+    setExported(ok);
+    setError(ok ? '' : 'Could not copy to the clipboard');
   };
 
   const remove = () => {
