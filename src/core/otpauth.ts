@@ -16,6 +16,33 @@ function decode(text: string): string {
 }
 
 /**
+ * Splits the URI path, "Issuer:account" or just "account", into its two decoded parts.
+ * The separator may be a literal or an encoded colon. A literal one is unambiguous, so the
+ * path is split before decoding and an encoded colon inside a name stays in that name.
+ * When only encoded colons appear, the `issuer` query parameter, if any, marks where the
+ * issuer ends (e.g. "A%3AB%3Afoo" with issuer "A:B"); otherwise the first one is used.
+ */
+function splitPath(rawPath: string, queryIssuer: string | undefined): [string, string] {
+  const at = (index: number, width: number): [string, string] => [
+    decode(rawPath.slice(0, index)).trim(),
+    decode(rawPath.slice(index + width)).trim(),
+  ];
+
+  const literal = rawPath.indexOf(':');
+  if (literal !== -1) return at(literal, 1);
+
+  const decoded = decode(rawPath);
+  const issuer = queryIssuer?.trim();
+  if (issuer && decoded.startsWith(`${issuer}:`)) {
+    return [issuer, decoded.slice(issuer.length + 1).trim()];
+  }
+
+  const encoded = rawPath.search(/%3A/i);
+  if (encoded !== -1) return at(encoded, 3);
+  return ['', decoded.trim()];
+}
+
+/**
  * Parses an `otpauth://totp/...` URI (the content of a 2FA setup QR code).
  * Parsed by hand because `URL` is not fully implemented on every React Native runtime.
  */
@@ -42,19 +69,7 @@ export function parseOtpAuthUri(input: string): AccountDraft {
     params.set(key, eq === -1 ? '' : decode(pair.slice(eq + 1)));
   }
 
-  // The path is "Issuer:account" or just "account". The separator may be a literal or an
-  // encoded colon; split before decoding so an encoded colon inside a name stays in that name.
-  const rawPath = match[2];
-  const literal = rawPath.indexOf(':');
-  const encoded = rawPath.search(/%3A/i);
-  const [rawIssuer, rawLabel] =
-    literal !== -1
-      ? [rawPath.slice(0, literal), rawPath.slice(literal + 1)]
-      : encoded !== -1
-        ? [rawPath.slice(0, encoded), rawPath.slice(encoded + 3)]
-        : ['', rawPath];
-  const pathIssuer = decode(rawIssuer).trim();
-  const label = decode(rawLabel).trim();
+  const [pathIssuer, label] = splitPath(match[2], params.get('issuer'));
 
   const secret = normalizeSecret(params.get('secret') ?? '');
   if (!isValidSecret(secret)) throw new Error('The link has a missing or invalid secret');
