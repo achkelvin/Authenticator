@@ -29,24 +29,36 @@ export default function EditAccount() {
 
   const name = account.issuer || account.label || 'this account';
 
-  const save = () => {
-    if (!issuer.trim() && !label.trim()) {
+  /** The names as currently typed, or null (with an error shown) if both are empty. */
+  const editedNames = () => {
+    const names = { issuer: issuer.trim(), label: label.trim() };
+    if (!names.issuer && !names.label) {
       setError('Enter a service name or an account name');
-      return;
+      return null;
     }
+    return names;
+  };
+
+  const save = () => {
+    const names = editedNames();
+    if (!names) return;
     update((d) => ({
       ...d,
-      accounts: d.accounts.map((a) =>
-        a.id === account.id ? { ...a, issuer: issuer.trim(), label: label.trim() } : a,
-      ),
+      accounts: d.accounts.map((a) => (a.id === account.id ? { ...a, ...names } : a)),
     }));
     router.back();
   };
 
+  // Uses the names in the form, so the link matches what the user sees even before saving.
   const exportLink = async () => {
     setConfirmExport(false);
+    const names = editedNames();
+    if (!names) {
+      setExported(false);
+      return;
+    }
     const ok = await copySecret(
-      buildOtpAuthUri(account),
+      buildOtpAuthUri({ ...account, ...names }),
       data.settings.clearClipboard ? CLIPBOARD_CLEAR_SECONDS : undefined,
     );
     // Only the latest attempt's outcome is shown, never a stale one next to it.
