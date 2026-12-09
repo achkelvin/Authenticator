@@ -140,6 +140,9 @@ describe('otpauth URIs', () => {
     const noIssuer = { ...full, issuer: '', label: 'octocat' };
     expect(buildOtpAuthUri(noIssuer)).not.toContain('issuer=');
     expect(parseOtpAuthUri(buildOtpAuthUri(noIssuer))).toEqual(noIssuer);
+    const noIssuerColon = { ...full, issuer: '', label: 'foo:bar' };
+    expect(buildOtpAuthUri(noIssuerColon)).toMatch(/^otpauth:\/\/totp\/:foo%3Abar\?/);
+    expect(parseOtpAuthUri(buildOtpAuthUri(noIssuerColon))).toEqual(noIssuerColon);
     // Some services encode the separator colon too.
     expect(parseOtpAuthUri('otpauth://totp/GitHub%3Aoctocat?secret=JBSWY3DPEHPK3PXP')).toMatchObject({
       issuer: 'GitHub',

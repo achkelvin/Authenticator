@@ -93,9 +93,12 @@ export function buildOtpAuthUri(account: AccountDraft): string {
   const issuer = account.issuer.trim();
   const label = account.label.trim();
   // A colon in the path separates issuer from account, so it must stay encoded inside either.
-  const path = issuer
-    ? `${encodeURIComponent(issuer)}:${encodeURIComponent(label)}`
-    : encodeURIComponent(label);
+  // Without an issuer, a label holding a colon gets an empty issuer and a literal separator
+  // (":foo%3Abar"); otherwise readers that accept an encoded separator would split the label.
+  const path =
+    issuer || label.includes(':')
+      ? `${encodeURIComponent(issuer)}:${encodeURIComponent(label)}`
+      : encodeURIComponent(label);
   const query = [
     `secret=${normalizeSecret(account.secret)}`,
     issuer ? `issuer=${encodeURIComponent(issuer)}` : '',
