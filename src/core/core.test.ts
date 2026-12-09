@@ -10,7 +10,13 @@ import {
   strengthFromBits,
 } from './generator';
 import { pbkdf2Sha256 } from './kdf';
-import { emptyVaultData, orderAccounts, togglePinned, type Account } from './model';
+import {
+  emptyVaultData,
+  mergeAccounts,
+  orderAccounts,
+  togglePinned,
+  type Account,
+} from './model';
 import { buildOtpAuthUri, parseOtpAuthUri, validateDraft } from './otpauth';
 import { decodeSecret, formatCode, hotp, secondsRemaining, totp } from './totp';
 import {
@@ -192,6 +198,39 @@ describe('pinned accounts', () => {
     expect(pinned.accounts.map((a) => !!a.pinned)).toEqual([false, true]);
     expect(togglePinned(pinned, 'b').accounts[1].pinned).toBe(false);
     expect(data.accounts[1].pinned).toBeUndefined();
+  });
+});
+
+describe('merging imported accounts', () => {
+  const existing: Account = {
+    id: 'a',
+    issuer: 'GitHub',
+    label: 'me',
+    secret: 'JBSWY3DPEHPK3PXP',
+    algorithm: 'SHA1',
+    digits: 6,
+    period: 30,
+    createdAt: 1,
+  };
+  const { id: _id, createdAt: _createdAt, ...draft } = existing;
+  let next = 0;
+  const makeId = () => `new-${++next}`;
+
+  it('adds new accounts and skips ones already in the vault or repeated in the import', () => {
+    const data = { ...emptyVaultData(), accounts: [existing] };
+    const other = { ...draft, issuer: 'GitLab', pinned: true };
+    const result = mergeAccounts(data, [draft, other, other], makeId, 42);
+
+    expect(result.added).toBe(1);
+    expect(result.skipped).toBe(2);
+    expect(result.data.accounts).toHaveLength(2);
+    expect(result.data.accounts[1]).toMatchObject({
+      issuer: 'GitLab',
+      pinned: true,
+      createdAt: 42,
+    });
+    expect(result.data.accounts[1].id).toMatch(/^new-/);
+    expect(data.accounts).toHaveLength(1);
   });
 });
 
