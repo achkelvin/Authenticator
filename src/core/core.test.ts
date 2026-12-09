@@ -9,6 +9,7 @@ import {
   strengthFromBits,
 } from './generator';
 import { pbkdf2Sha256 } from './kdf';
+import { emptyVaultData, orderAccounts, togglePinned, type Account } from './model';
 import { buildOtpAuthUri, parseOtpAuthUri, validateDraft } from './otpauth';
 import { decodeSecret, formatCode, hotp, secondsRemaining, totp } from './totp';
 import {
@@ -155,6 +156,34 @@ describe('otpauth URIs', () => {
     });
     expect(() => validateDraft({ ...ok, ...params, secret: '189' })).toThrow();
     expect(() => validateDraft({ ...ok, ...params, issuer: '' })).toThrow();
+  });
+});
+
+describe('pinned accounts', () => {
+  const account = (id: string, pinned?: boolean): Account => ({
+    id,
+    issuer: id,
+    label: '',
+    secret: 'JBSWY3DPEHPK3PXP',
+    algorithm: 'SHA1',
+    digits: 6,
+    period: 30,
+    createdAt: 0,
+    pinned,
+  });
+
+  it('puts pinned accounts first and keeps the original order within each group', () => {
+    const ids = orderAccounts([account('a'), account('b', true), account('c'), account('d', true)])
+      .map((a) => a.id);
+    expect(ids).toEqual(['b', 'd', 'a', 'c']);
+  });
+
+  it('toggles only the chosen account and leaves the input untouched', () => {
+    const data = { ...emptyVaultData(), accounts: [account('a'), account('b')] };
+    const pinned = togglePinned(data, 'b');
+    expect(pinned.accounts.map((a) => !!a.pinned)).toEqual([false, true]);
+    expect(togglePinned(pinned, 'b').accounts[1].pinned).toBe(false);
+    expect(data.accounts[1].pinned).toBeUndefined();
   });
 });
 

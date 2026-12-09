@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { CLIPBOARD_CLEAR_SECONDS } from '@/core/model';
+import { CLIPBOARD_CLEAR_SECONDS, togglePinned } from '@/core/model';
 import { buildOtpAuthUri } from '@/core/otpauth';
 import { copySecret } from '@/platform/clipboard';
 import { useVault } from '@/state/vault-context';
@@ -65,6 +65,18 @@ export default function EditAccount() {
       <Field label="Account" value={label} onChangeText={setLabel} onSubmitEditing={save} />
       {error ? <Notice tone="error">{error}</Notice> : null}
       <Button title="Save" onPress={save} />
+
+      <Card>
+        <Row
+          icon="star-outline"
+          title="Pin to top"
+          detail="Show this account above the others on the codes screen"
+          toggle={{
+            value: !!account.pinned,
+            onChange: () => update((d) => togglePinned(d, account.id)),
+          }}
+        />
+      </Card>
 
       <Card>
         <Row title="Algorithm" value={account.algorithm} />
