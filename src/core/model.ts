@@ -86,3 +86,29 @@ export function togglePinned(data: VaultData, id: string): VaultData {
     accounts: data.accounts.map((a) => (a.id === id ? { ...a, pinned: !a.pinned } : a)),
   };
 }
+
+type AccountIdentity = Pick<Account, 'issuer' | 'label' | 'secret'>;
+
+/** Two entries are the same account when service, account name and secret all match. */
+export const isSameAccount = (a: AccountIdentity, b: AccountIdentity): boolean =>
+  a.secret === b.secret && a.issuer === b.issuer && a.label === b.label;
+
+/**
+ * Appends imported accounts (e.g. from a backup), skipping any that are already in the vault
+ * or repeated within the import. `makeId` supplies ids so this stays free of platform code.
+ */
+export function mergeAccounts(
+  data: VaultData,
+  incoming: (Omit<Account, 'id' | 'createdAt'> & { pinned?: boolean })[],
+  makeId: () => string,
+  now: number = Date.now(),
+): { data: VaultData; added: number; skipped: number } {
+  const accounts = [...data.accounts];
+  let added = 0;
+  for (const entry of incoming) {
+    if (accounts.some((a) => isSameAccount(a, entry))) continue;
+    accounts.push({ ...entry, id: makeId(), createdAt: now });
+    added += 1;
+  }
+  return { data: { ...data, accounts }, added, skipped: incoming.length - added };
+}
