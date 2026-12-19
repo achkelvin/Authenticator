@@ -1,7 +1,13 @@
 import { base32nopad } from '@scure/base';
 import { describe, expect, it } from 'vitest';
 
-import { createBackup, readBackup, type BackupAccount } from './backup';
+import {
+  backupFileName,
+  createBackup,
+  importSummary,
+  readBackup,
+  type BackupAccount,
+} from './backup';
 import { randomInt, utf8, type RandomBytes } from './bytes';
 import {
   DEFAULT_GENERATOR_OPTIONS,
@@ -489,5 +495,21 @@ describe('backup', () => {
     const result = await readBackup(await backup(broken), 'backup password', env.pbkdf2);
     expect(result.accounts).toEqual([github]);
     expect(result.invalid).toBe(3);
+  });
+
+  it('names the file after the export date', () => {
+    expect(backupFileName(Date.UTC(2026, 11, 19, 23, 59))).toBe(
+      'authenticator-backup-2026-12-19.json',
+    );
+  });
+
+  it('summarises an import in one sentence', () => {
+    expect(importSummary({ added: 1, skipped: 0, invalid: 0 })).toBe('Added 1 account.');
+    expect(importSummary({ added: 3, skipped: 2, invalid: 1 })).toBe(
+      'Added 3 accounts; 2 accounts already in your vault; 1 account could not be read.',
+    );
+    expect(importSummary({ added: 0, skipped: 4, invalid: 0 })).toBe(
+      'No new accounts were added; 4 accounts already in your vault.',
+    );
   });
 });

@@ -163,3 +163,25 @@ export async function readBackup(
     invalid: entries.length - accounts.length,
   };
 }
+
+/** Suggested file name for a backup, e.g. "authenticator-backup-2026-12-19.json" (UTC date). */
+export const backupFileName = (now: number = Date.now()): string =>
+  `${BACKUP_FORMAT}-${new Date(now).toISOString().slice(0, 10)}.json`;
+
+const accountsWord = (n: number) => `${n} account${n === 1 ? '' : 's'}`;
+
+/** One sentence that tells the user what an import did. */
+export function importSummary({
+  added,
+  skipped,
+  invalid,
+}: {
+  added: number;
+  skipped: number;
+  invalid: number;
+}): string {
+  const parts = [added ? `Added ${accountsWord(added)}` : 'No new accounts were added'];
+  if (skipped) parts.push(`${accountsWord(skipped)} already in your vault`);
+  if (invalid) parts.push(`${accountsWord(invalid)} could not be read`);
+  return `${parts.join('; ')}.`;
+}
