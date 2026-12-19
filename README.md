@@ -10,6 +10,8 @@ secrets in an encrypted vault on the device and runs on iOS, Android and the web
 - **Add accounts** – scan a QR code or type the secret in by hand. SHA1, SHA256 and
   SHA512 with 6 to 8 digits are supported.
 - **Move accounts** – copy an account's `otpauth://` setup link to add it to another app.
+- **Backup and restore** – export every account to a file sealed with its own password
+  (copy it, or download it in a browser) and restore it on any device; duplicates are skipped.
 - **Encrypted vault** – everything is stored encrypted with AES-256-GCM under a master
   password, and the vault locks itself after a chosen time in the background.
 - **Quick unlock** – Face ID, fingerprint or a passkey instead of typing the password.
