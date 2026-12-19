@@ -10,8 +10,14 @@ import {
 } from 'react';
 import { AppState } from 'react-native';
 
+import { createBackup, readBackup } from '@/core/backup';
 import { defaultIterations, pbkdf2Sha256 } from '@/core/kdf';
-import { emptyVaultData, normalizeVaultData, type VaultData } from '@/core/model';
+import {
+  emptyVaultData,
+  mergeAccounts,
+  normalizeVaultData,
+  type VaultData,
+} from '@/core/model';
 import * as vault from '@/core/vault';
 import type { VaultEnv, VaultFile } from '@/core/vault';
 import {
@@ -22,7 +28,7 @@ import {
   getFactorStatus,
   type FactorStatus,
 } from '@/platform/factor';
-import { randomBytes } from '@/platform/random';
+import { randomBytes, randomId } from '@/platform/random';
 import { deleteVaultFile, loadVaultFile, saveVaultFile } from '@/platform/storage';
 
 /**
@@ -67,6 +73,19 @@ interface VaultContextValue {
   changePassword(current: string, next: string): Promise<void>;
   newRecoveryCode(): Promise<string>;
   removeRecoveryCode(): Promise<void>;
+
+  /** Encrypts every account with a separate backup password; returns the file as JSON. */
+  exportBackup(password: string): Promise<string>;
+  /** Decrypts a backup and adds the accounts that are not in the vault yet. */
+  importBackup(json: string, password: string): Promise<ImportResult>;
+}
+
+export interface ImportResult {
+  added: number;
+  /** Already in the vault (same service, name and secret). */
+  skipped: number;
+  /** Entries in the file that were not usable accounts. */
+  invalid: number;
 }
 
 const VaultContext = createContext<VaultContextValue | null>(null);
@@ -307,6 +326,25 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
       async removeRecoveryCode() {
         await commit(vault.removeRecoveryCode(requireFile()));
+      },
+
+      exportBackup(password) {
+        requireKey();
+        return createBackup(dataRef.current.accounts, password, env());
+      },
+
+      async importBackup(json, password) {
+        requireKey();
+        const { accounts, invalid } = await readBackup(json, password, pbkdf2Sha256);
+        // The key derivation is slow; the vault may have auto-locked in the meantime.
+        const key = requireKey();
+        const merged = mergeAccounts(dataRef.current, accounts, randomId);
+        if (merged.added) {
+          dataRef.current = merged.data;
+          setData(merged.data);
+          await commit(vault.writePayload(requireFile(), key, merged.data, randomBytes));
+        }
+        return { added: merged.added, skipped: merged.skipped, invalid };
       },
     };
   }, [status, data, security, factor, commit, open, lock]);
