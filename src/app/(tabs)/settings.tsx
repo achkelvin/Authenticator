@@ -120,6 +120,13 @@ export default function Settings() {
 
       <SectionTitle>Vault</SectionTitle>
       <Card>
+        <Row
+          icon="cloud-download-outline"
+          title="Backup and restore"
+          detail="Save your accounts to an encrypted file, or bring them back from one"
+          onPress={() => router.push('/backup')}
+        />
+        <Divider />
         <Row icon="lock-closed-outline" title="Lock now" onPress={vault.lock} />
         <Divider />
         <Row
@@ -133,7 +140,7 @@ export default function Settings() {
 
       <Body dim>
         Everything is stored only on this device, encrypted with AES-256. Nothing is uploaded,
-        so there is no sync or cloud backup: keep the backup codes each service gives you.
+        so there is no sync: make a backup and keep the backup codes each service gives you.
       </Body>
 
       <ConfirmDialog
