@@ -44,6 +44,7 @@ function Navigator() {
           <Stack.Screen name="two-step" />
           <Stack.Screen name="change-password" />
           <Stack.Screen name="recovery-code" />
+          <Stack.Screen name="backup" />
         </Stack.Protected>
       </Stack>
     </>
