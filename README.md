@@ -67,7 +67,7 @@ npm run typecheck  # TypeScript
 npm run lint       # ESLint
 ```
 
-Run all three before opening a pull request.
+Run all three before opening a pull request. CI runs them again on every pull request.
 
 ## Contributing
 
