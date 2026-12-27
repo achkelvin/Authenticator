@@ -48,11 +48,6 @@ function splitPath(rawPath: string, queryIssuer: string | undefined): [string, s
  */
 export function parseOtpAuthUri(input: string): AccountDraft {
   const uri = input.trim();
-  if (/^otpauth-migration:\/\//i.test(uri)) {
-    throw new Error(
-      'This is a Google Authenticator export code. Add each account from its own setup QR code instead.',
-    );
-  }
   const match = /^otpauth:\/\/([^/?#]+)\/([^?#]*)(?:\?([^#]*))?/i.exec(uri);
   if (!match) throw new Error('Not a valid otpauth:// link');
 

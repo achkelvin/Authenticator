@@ -139,7 +139,8 @@ describe('otpauth URIs', () => {
     expect(() => parseOtpAuthUri('otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP')).toThrow(/TOTP/);
     expect(() => parseOtpAuthUri('otpauth://totp/x')).toThrow(/secret/);
     expect(() => parseOtpAuthUri('otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&digits=12')).toThrow();
-    expect(() => parseOtpAuthUri('otpauth-migration://offline?data=abc')).toThrow(/export/);
+    // Export codes hold several accounts and are read by parseMigrationUri instead.
+    expect(() => parseOtpAuthUri('otpauth-migration://offline?data=abc')).toThrow(/otpauth/);
   });
 
   it('builds links that parse back to the same account', () => {
