@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { isMigrationUri } from '@/core/migration';
 import { parseOtpAuthUri, validateDraft, type AccountDraft } from '@/core/otpauth';
 import type { OtpAlgorithm } from '@/core/totp';
-import { withAccount } from '@/state/accounts';
+import { withAccount, withMigration } from '@/state/accounts';
 import { useVault } from '@/state/vault-context';
 import {
   Button,
@@ -41,9 +42,20 @@ export default function AddAccount() {
   const [digits, setDigits] = useState(6);
   const [period, setPeriod] = useState(30);
   const [error, setError] = useState('');
+  const [imported, setImported] = useState('');
 
   const save = () => {
+    setError('');
+    setImported('');
     try {
+      if (mode === 'link' && isMigrationUri(link)) {
+        const { summary } = withMigration(data, link);
+        update((d) => withMigration(d, link).data);
+        // Stay here: a large export is split over several links.
+        setImported(summary);
+        setLink('');
+        return;
+      }
       const draft: AccountDraft =
         mode === 'link'
           ? parseOtpAuthUri(link)
@@ -75,6 +87,7 @@ export default function AddAccount() {
         onChange={(next) => {
           setMode(next);
           setError('');
+          setImported('');
         }}
       />
 
@@ -129,10 +142,11 @@ export default function AddAccount() {
           multiline
           value={link}
           onChangeText={setLink}
-          hint="The otpauth:// link behind a 2FA setup QR code."
+          hint="The otpauth:// link behind a 2FA setup QR code, or an otpauth-migration:// link from a Google Authenticator export."
         />
       )}
 
+      {imported ? <Notice>{imported}</Notice> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
 
       <Button title="Add account" icon="add" onPress={save} />
