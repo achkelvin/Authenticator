@@ -9,6 +9,8 @@ secrets in an encrypted vault on the device and runs on iOS, Android and the web
   favourites at the top of the list.
 - **Add accounts** – scan a QR code or type the secret in by hand. SHA1, SHA256 and
   SHA512 with 6 to 8 digits are supported.
+- **Import from Google Authenticator** – scan its "Transfer accounts" export codes, or paste
+  their `otpauth-migration://` links, to bring every time-based account over at once.
 - **Move accounts** – copy an account's `otpauth://` setup link to add it to another app.
 - **Backup and restore** – export every account to a file sealed with its own password
   (copy it, or download it in a browser) and restore it on any device; duplicates are skipped.
@@ -40,7 +42,7 @@ See the comment at the top of [`src/core/vault.ts`](src/core/vault.ts) for the d
 ```
 src/
   app/        screens and navigation (Expo Router)
-  core/       pure TypeScript: TOTP, otpauth links, vault crypto, generator – unit tested
+  core/       pure TypeScript: TOTP, otpauth and export links, vault crypto, generator – unit tested
   platform/   device APIs: storage, clipboard, biometrics / passkeys, randomness
   state/      React context that holds the unlocked vault
   ui/         shared components and theme
